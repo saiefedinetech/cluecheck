@@ -18,8 +18,9 @@ Created by **Saiefedine Nefzi**: [LinkedIn](https://www.linkedin.com/in/saiefedi
 
 | Tool | Files | Looks for |
 |---|---|---|
-| Document | PDF, DOCX, XLSX, PPTX | Earlier versions kept inside the file, changes after a signature, editing software, dates that do not fit, amounts in another font, content placed on top, tracked changes, macros |
+| Document | PDF, DOCX, XLSX, PPTX | Earlier versions kept inside the file, changes after a signature, editing software, dates that do not fit, amounts in another font, content placed on top, tracked changes, macros. Pages that are only pictures are read with text recognition |
 | Photo | JPG, PNG, WebP, HEIC, AVIF, TIFF | AI labels (IPTC and Content Credentials), AI generator settings, editing software, copied areas, a hidden preview that differs, location data |
+| Text in documents and photos | Latin letters | Wrong check digits in machine-readable lines, Emirates ID numbers and IBANs, impossible or contradicting dates, totals that do not add up |
 | Video | MP4, MOV, WebM, MKV | AI labels, editing and conversion software, sound and picture of different lengths, plus single frames, slow motion and a checklist for your own eyes |
 | Message | Text and links | Pressure, requests for money or codes, secrecy, imitated companies, disguised letters, risky links |
 | Identity | Typed data | Check digits of passports, ID cards and IBANs, and differences from the name, date or number you were given |
@@ -44,6 +45,8 @@ No file at hand? Choose **Try an example** in any tool.
 - It does not decide whether a video is a deepfake.
 - An AI picture without a label is not recognised.
 - It finds digital signatures and Content Credentials but does not validate them.
+- A forgery saved as a flat picture with correct numbers can pass. The result then says "Not enough to judge", not "clean".
+- Text recognition can misread characters, so its findings never count as strong on their own.
 - The level (none, some, strong) comes from fixed rule weights in `site/js/core/util.js`. It is not a probability.
 
 ## Privacy
@@ -85,4 +88,4 @@ Plain HTML, CSS and JavaScript modules, without a framework or build step.
 
 ## Licence
 
-Code: MIT, see [LICENSE](LICENSE). Included under their own licences: [PDF.js](https://github.com/mozilla/pdf.js) (Apache 2.0), [exifr](https://github.com/MikeKovarik/exifr) (MIT), Figtree and Readex Pro fonts (OFL). The example photo is based on "coffee" by Rachel Michetti (CC0), from scikit-image. The portrait on the home page is not covered by the MIT licence.
+Code: MIT, see [LICENSE](LICENSE). Included under their own licences: [PDF.js](https://github.com/mozilla/pdf.js) (Apache 2.0), [exifr](https://github.com/MikeKovarik/exifr) (MIT), [Tesseract.js](https://github.com/naptha/tesseract.js) with its English data (Apache 2.0), Figtree and Readex Pro fonts (OFL). The example photo is based on "coffee" by Rachel Michetti (CC0), from scikit-image. The portrait on the home page is not covered by the MIT licence.

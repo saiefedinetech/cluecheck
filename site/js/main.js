@@ -2,9 +2,9 @@
 import { t, setLanguage, firstLanguage, lang, LANGS, num, day, shortDay, moment, ago, country } from './i18n.js';
 import { icon, logo } from './icons.js';
 import * as store from './store.js';
-import { warnings, WEIGHT, levelOf } from './core/util.js';
+import { warnings, WEIGHT, verdict as judge } from './core/util.js';
 import { answerClues, QUESTIONS } from './core/video.js';
-import { ACCEPT, runFile, runText, runIdentity } from './run.js';
+import { ACCEPT, runFile, runText, runIdentity, readPhoto } from './run.js';
 
 const TOOLS = ['doc', 'img', 'vid', 'txt', 'id'];
 const AUTHOR = 'Saiefedine Nefzi';
@@ -140,9 +140,13 @@ function factValue(k, v) {
 const facts = (f) => Object.entries(f).filter(([, v]) => v !== '' && v != null && v !== 0 && !Number.isNaN(v)).map(([k, v]) => `<div class="${k === 'hash' ? 'long' : ''}"><dt>${T('f.' + k)}</dt><dd dir="auto">${esc(factValue(k, v))}</dd></div>`).join('');
 
 const ring = (level, n) => {
-  const part = { none: 0, some: 0.5, many: 1 }[level];
-  return `<div class="ring ${level}"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="43"/><circle class="arc" cx="50" cy="50" r="43" pathLength="100" stroke-dasharray="${part * 100} 100" transform="rotate(-90 50 50)"/></svg><b>${num(n)}</b><span>${T('res.count')}</span></div>`;
+  const part = { none: 0, unclear: 0, some: 0.5, many: 1 }[level];
+  return `<div class="ring ${level}"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="43"/><circle class="arc" cx="50" cy="50" r="43" pathLength="100" stroke-dasharray="${part * 100} 100" transform="rotate(-90 50 50)"/></svg><b>${level === 'unclear' ? '?' : num(n)}</b>${level === 'unclear' ? '' : `<span>${T('res.count')}</span>`}</div>`;
 };
+
+const looks = (v, src) => `<div class="seg" role="group">${['photo', 'copies', 'ela'].map((k, i) => `<button type="button" data-view="${k}" aria-pressed="${!i}">${T('view.' + k)}</button>`).join('')}</div>
+<figure class="frame"><img src="${src}" alt="${T('view.photo')}" data-photo>${v.copies.areas.map((m) => `<span class="mark" hidden data-box="${[m.x, m.y, m.w, m.h].join()}"></span>`).join('')}</figure><p class="muted" id="viewnote" hidden></p>`;
+const readBox = (text) => `<details class="card noprint"><summary>${T('view.text')}</summary><p class="muted">${T('view.text_d')}</p><pre dir="auto">${esc(text.trim() || t('view.text_none'))}</pre></details>`;
 
 function preview(r) {
   const v = r.view;
@@ -150,21 +154,21 @@ function preview(r) {
   if (r.tool === 'id') return `<div class="card idcard"><i>${icon('id')}</i><b>${esc(r.facts.holder || 'IBAN')}</b><p dir="ltr" class="mono">${esc(r.facts.number || r.facts.iban || '')}</p></div>`;
   if (!v) return `<div class="card">${file}<p class="muted">${T('res.gone')}</p></div>`;
   if (v.kind === 'txt') return `<div class="card"><p class="quote" dir="auto">${esc(v.text.length > 1500 ? v.text.slice(0, 1500) + '…' : v.text)}</p></div>`;
+  if (v.kind === 'pdf' && v.ela) return `<div class="card">${file}${looks(v, v.page)}</div>${readBox(v.text)}`;
   if (v.kind === 'pdf') return `<div class="card">${file}<figure class="frame"><img src="${v.page}" alt="${T('view.page1')}">${v.marks.map((m) => `<span class="mark" data-box="${[m.x, m.y, m.w, m.h].join()}"></span>`).join('')}</figure></div>
 ${v.versions.length ? `<div class="card versions"><h2>${T('ver.title')}</h2><p>${T('ver.text')}</p>${v.versions.slice(-5).map((u, i) => `<a class="btn ghost small" href="${u}" download="version-${i + 1}.pdf">${icon('save')}${T('ver.get', { n: num(i + 1) })}</a>`).join('')}</div>` : ''}`;
-  if (v.kind === 'img' && v.photo && v.ela) return `<div class="card">${file}<div class="seg" role="group">${['photo', 'copies', 'ela'].map((k, i) => `<button type="button" data-view="${k}" aria-pressed="${!i}">${T('view.' + k)}</button>`).join('')}</div>
-<figure class="frame"><img src="${v.photo}" alt="${T('view.photo')}" data-photo>${v.copies.areas.map((m) => `<span class="mark" hidden data-box="${[m.x, m.y, m.w, m.h].join()}"></span>`).join('')}</figure><p class="muted" id="viewnote" hidden></p></div>`;
+  if (v.kind === 'img' && v.photo && v.ela) return `<div class="card">${file}${looks(v, v.photo)}${v.text == null ? `<button type="button" class="btn ghost small wide" data-read>${icon('txt')}${T('view.read')}</button>` : ''}</div>${v.text == null ? '' : readBox(v.text)}`;
   if (v.kind === 'vid' && v.src) return `<div class="card">${file}<video id="video" src="${v.src}" controls playsinline preload="auto"></video>
 <div class="seg"><button type="button" data-step="-1" aria-label="${T('vid.back')}" title="${T('vid.back')}">${icon('prev', 'flip')}</button><button type="button" data-step="1" aria-label="${T('vid.fwd')}" title="${T('vid.fwd')}">${icon('next', 'flip')}</button><button type="button" data-slow aria-pressed="false">${T('vid.slow')}</button></div>
 <h2>${T('vid.frames')}</h2><div class="film">${v.frames.map((f) => `<button type="button" data-at="${f.at}" aria-label="${esc(factValue('seconds', f.at))}"><img src="${f.src}" alt=""></button>`).join('')}</div></div>`;
-  return `<div class="card">${file}${r.tool === 'doc' ? '' : `<p class="muted">${T(r.tool === 'vid' ? 'err.play' : 'err.show')}</p>`}</div>`;
+  return `<div class="card">${file}${r.tool === 'doc' ? '' : `${r.tool === 'vid' ? `<p class="muted">${T('err.play')}</p>` : ''}`}</div>`;
 }
 
 const questions = (r) => (r.tool === 'vid' && r.view ? `<section class="card ask noprint"><h2>${T('vid.q')}</h2><p>${T('vid.q_d')}</p>${QUESTIONS.map((q) => `<label><input type="checkbox" value="${q}"${r.answers.includes(q) ? ' checked' : ''}><span>${T('vid.' + q)}</span></label>`).join('')}</section>` : '');
 
 function verdict(r) {
   const bad = warnings(r.clues), rest = r.clues.filter((c) => !WEIGHT[c.level]);
-  return `<section class="verdict ${r.level}"><div class="vtop">${icon(r.level === 'none' ? 'info' : 'warn', 'big')}<div><h1>${T('res.' + r.level)}</h1><p>${T(`res.${r.level}_d`)}</p></div>${ring(r.level, bad.length)}</div>
+  return `<section class="verdict ${r.level}"><div class="vtop">${icon(r.level === 'some' || r.level === 'many' ? 'warn' : 'info', 'big')}<div><h1>${T('res.' + r.level)}</h1><p>${T(`res.${r.level}_d`)}</p></div>${ring(r.level, bad.length)}</div>
 ${bad.length ? `<h2>${T('res.found')}</h2><ul class="clues">${bad.map(clueItem).join('')}</ul>` : ''}</section>
 ${rest.length ? `<section class="card"><h2>${T('res.know')}</h2><ul class="clues">${rest.map(clueItem).join('')}</ul></section>` : ''}`;
 }
@@ -198,7 +202,7 @@ function chart(history) {
 function dashboard() {
   const h = store.get('history'), name = store.get('name');
   const avg = h.length ? h.reduce((a, x) => a + x.ms, 0) / h.length / 1000 : 0;
-  const cards = [['shield', num(h.length), 'dash.total'], ['warn', num(h.filter((x) => x.level !== 'none').length), 'dash.flagged'], ['clock', h.length ? num(avg, { style: 'unit', unit: 'second', unitDisplay: 'narrow', maximumFractionDigits: 1 }) : '–', 'dash.avg'], ['redo', h.length ? ago(h[0].when) : '–', 'dash.last']];
+  const cards = [['shield', num(h.length), 'dash.total'], ['warn', num(h.filter((x) => x.level === 'some' || x.level === 'many').length), 'dash.flagged'], ['clock', h.length ? num(avg, { style: 'unit', unit: 'second', unitDisplay: 'narrow', maximumFractionDigits: 1 }) : '–', 'dash.avg'], ['redo', h.length ? ago(h[0].when) : '–', 'dash.last']];
   return shell(`<h1>${name ? T('dash.hi_name', { name }) : T('dash.hi')}</h1><p class="lead">${T('dash.sub')}</p>
 <div class="stats">${cards.map(([i, v, k], n) => `<div class="s${n}">${icon(i)}<b>${esc(v)}</b><span>${T(k)}</span></div>`).join('')}</div>
 <div class="dgrid"><section class="card"><div class="ctop"><h2>${T('dash.activity')}</h2><span>${T('dash.days')}</span></div>${chart(h)}</section>
@@ -270,6 +274,7 @@ app.addEventListener('click', (e) => {
   if (hit('[data-print]')) return print();
   if (hit('[data-json]')) { const { view, fileClues, answers, ...r } = result?.id === location.hash.split('/')[2] ? result : store.get('history').find((h) => h.id === location.hash.split('/')[2]); return download('cluecheck-result.json', r); }
   if ((b = hit('[data-view]'))) return showView(b.dataset.view);
+  if ((b = hit('[data-read]'))) return readNow(b);
   if ((b = hit('[data-step]'))) { const v = $('#video'); v.pause(); v.currentTime = Math.max(0, v.currentTime + b.dataset.step / 25); return; }
   if ((b = hit('[data-slow]'))) { const v = $('#video'); const on = b.getAttribute('aria-pressed') !== 'true'; v.playbackRate = on ? 0.25 : 1; b.setAttribute('aria-pressed', String(on)); return; }
   if ((b = hit('[data-at]'))) { const v = $('#video'); v.pause(); v.currentTime = +b.dataset.at; return; }
@@ -281,10 +286,23 @@ app.addEventListener('click', (e) => {
   if (hit('[data-yes]')) { store.forget(); $('#ask').hidden = true; say(t('set.done')); $('[data-clear]').focus(); }
 });
 
+async function readNow(button) {
+  const r = result;
+  button.disabled = true;
+  button.textContent = t('view.reading');
+  say(t('view.reading'));
+  const found = await readPhoto(r.view.photo).catch(() => ({ text: '', clues: [] }));
+  r.view.text = found.text;
+  r.clues = [...r.clues, ...found.clues];
+  r.level = judge(r.clues);
+  store.remember(r);
+  if (result === r && location.hash.endsWith(r.id)) { draw(true); say(t('res.' + r.level)); }
+}
+
 function showView(k) {
   $$('[data-view]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.view === k)));
   const v = result.view;
-  $('[data-photo]').src = k === 'ela' ? v.ela : v.photo;
+  $('[data-photo]').src = k === 'ela' ? v.ela : v.photo || v.page;
   $$('.frame .mark').forEach((m) => { m.hidden = k !== 'copies'; });
   const note = $('#viewnote');
   note.hidden = k === 'photo';
@@ -300,7 +318,7 @@ app.addEventListener('change', (e) => {
   if (el.closest('.ask')) {
     result.answers = $$('.ask input:checked').map((i) => i.value);
     result.clues = [...result.fileClues, ...answerClues(result.answers)];
-    result.level = levelOf(result.clues);
+    result.level = judge(result.clues);
     store.remember(result);
     $('#verdict').innerHTML = verdict(result);
     say(t('res.' + result.level));

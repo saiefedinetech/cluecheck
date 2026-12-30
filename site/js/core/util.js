@@ -11,6 +11,13 @@ export function levelOf(clues) {
   return score >= 0.65 ? 'many' : score > 0 ? 'some' : 'none';
 }
 
+/** These mean that the file holds too little to judge, which is not the same as clean. */
+const BLIND = new Set(['pdf_scan', 'no_meta', 'img_stripped', 'img_hidden', 'vid_stripped']);
+export function verdict(clues) {
+  const level = levelOf(clues);
+  return level === 'none' && clues.some((c) => BLIND.has(c.id)) ? 'unclear' : level;
+}
+
 /** Text of the first <name …>text</name>. Plain searching, because a pattern can be made to run for minutes. */
 export function xmlText(xml, name) {
   let at = -1;

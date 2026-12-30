@@ -1,9 +1,10 @@
 // ClueCheck by Saiefedine Nefzi. MIT licence.
 // Runs one check: reads the input, calls the right analysis and returns a result with its previews.
-import { levelOf, sha256, sniff, typeClue, extOf, latin1 } from './core/util.js';
-import { analysePdf, findXmp, parseXmp, mixedFonts } from './core/pdf.js';
+import { verdict, sha256, sniff, typeClue, extOf, latin1 } from './core/util.js';
+import { analysePdf, findXmp, parseXmp, mixedFonts, pictures } from './core/pdf.js';
 import { analyseOffice } from './core/office.js';
-import { analyseImage, correlation } from './core/image.js';
+import { analyseImage, insideClues, correlation } from './core/image.js';
+import { analyseContent } from './core/content.js';
 import { readContainer, analyseVideo } from './core/video.js';
 import { analyseText } from './core/text.js';
 import { analyseIdentity } from './core/identity.js';
@@ -19,7 +20,7 @@ export class Problem extends Error { constructor(code, params) { super(code); th
 
 const finish = (tool, name, started, clues, facts, extra = {}) => ({
   id: crypto.randomUUID(), tool, name, when: Date.now(), ms: Math.max(1, Math.round(performance.now() - started)),
-  level: levelOf(clues), clues, facts, ...extra,
+  level: verdict(clues), clues, facts, ...extra,
 });
 
 export async function runFile(tool, file) {
@@ -61,13 +62,14 @@ async function pdf(bytes) {
   }
   const info = (await doc.getMetadata().catch(() => ({}))).info || {};
   const annotations = [], fontMix = [];
-  let textPages = 0;
+  let textPages = 0, words = '';
   const last = Math.min(doc.numPages, 100);
   for (let n = 1; n <= last; n++) {
     const page = await doc.getPage(n);
     for (const a of await page.getAnnotations()) annotations.push(a.subtype);
     const { items } = await page.getTextContent();
     if (items.some((i) => i.str?.trim())) textPages++;
+    if (n <= 20) words += linesOf(items) + '\n';
     await page.getOperatorList(); // loads the fonts, so their real names are known
     const name = (id) => { try { const f = page.commonObjs.get(id); return f?.name || f?.loadedName || id; } catch { return id; } };
     const cells = items.filter((i) => i.str?.trim()).map((i) => ({ str: i.str, font: name(i.fontName), x: i.transform[4], y: i.transform[5], w: i.width, h: i.height || 12 }));
@@ -80,6 +82,11 @@ async function pdf(bytes) {
     hasScript: !!scripts || /\/S\s*\/(JavaScript|Launch)\b/.test(latin1(bytes)),
     attachments: files ? (files.size ?? Object.keys(files).length) : 0,
   });
+  const seen = new Set(r.clues.map((c) => c.id));
+  for (const jpg of pictures(bytes)) {
+    const copy = jpg.slice();
+    for (const c of insideClues(copy, (await exifr.parse(copy.buffer, META).catch(() => null)) || {})) if (!seen.has(c.id)) { seen.add(c.id); r.clues.push(c); }
+  }
   if (doc.numPages > last) r.clues.push({ id: 'pdf_part', level: 'info', p: { n: last } });
   const page = await doc.getPage(fontMix[0]?.page || 1);
   const size = page.getViewport({ scale: 1 });
@@ -92,9 +99,55 @@ async function pdf(bytes) {
     return { x: Math.min(x1, x2) / view.width, y: Math.min(y1, y2) / view.height, w: Math.abs(x2 - x1) / view.width, h: Math.abs(y2 - y1) / view.height };
   });
   const blob = await new Promise((ok) => canvas.toBlob(ok, 'image/webp', 0.9));
+  let extra = {};
+  if (textPages) r.clues.push(...analyseContent(words));
+  else {
+    // A page that is only a picture: read it, then look at it the way a photo is looked at.
+    const big = Object.assign(document.createElement('canvas'), { width: Math.round(view.width * 2), height: Math.round(view.height * 2) });
+    await page.render({ canvas: big, viewport: page.getViewport({ scale: view.scale * 2 }) }).promise;
+    const text = await readText(big);
+    r.clues.push(...analyseContent(text, { read: true }));
+    const found = await copiesIn(canvas, canvas.width, canvas.height);
+    if (found.areas.length) r.clues.push({ id: 'img_copy', level: 'medium' });
+    extra = { text, ela: await compressionMap(big, canvas.width, canvas.height), copies: found };
+  }
   doc.loadingTask?.destroy?.();
-  return { ...r, view: { kind: 'pdf', page: URL.createObjectURL(blob), marks, versions: r.versions.slice(0, -1).map((end) => URL.createObjectURL(new Blob([bytes.subarray(0, end)], { type: 'application/pdf' }))) } };
+  return { ...r, view: { kind: 'pdf', ...extra, page: URL.createObjectURL(blob), marks, versions: r.versions.slice(0, -1).map((end) => URL.createObjectURL(new Blob([bytes.subarray(0, end)], { type: 'application/pdf' }))) } };
 }
+
+/** Put the pieces of a page back into lines, from top to bottom. */
+function linesOf(items) {
+  const rows = [];
+  for (const i of items) {
+    if (!i.str?.trim()) continue;
+    const y = i.transform[5], x = i.transform[4];
+    const row = rows.find((r) => Math.abs(r.y - y) < 3);
+    if (row) row.cells.push([x, i.str]); else rows.push({ y, cells: [[x, i.str]] });
+  }
+  return rows.sort((a, b) => b.y - a.y).map((r) => r.cells.sort((a, b) => a[0] - b[0]).map((c) => c[1]).join(' ')).join('\n');
+}
+
+let reader;
+/** Text recognition for Latin letters. The engine and its data come from this site, and the picture stays here. */
+export async function readText(canvas) {
+  const at = (p) => new URL(`../vendor/tesseract/${p}`, import.meta.url).href;
+  try {
+    reader ||= import('../vendor/tesseract/tesseract.esm.min.js').then((m) => (m.createWorker || m.default.createWorker)('eng', 1, { workerPath: at('worker.min.js'), corePath: at('tesseract-core-simd-lstm.wasm.js'), langPath: at('').replace(/\/$/, ''), workerBlobURL: false, cacheMethod: 'none' }));
+    const { data } = await (await reader).recognize(canvas);
+    return data.confidence >= 45 ? data.text : '';
+  } catch (e) { console.warn('Text recognition is not available', e); reader = null; return ''; }
+}
+
+export async function readPhoto(src) {
+  const picture = await createImageBitmap(await (await fetch(src)).blob());
+  const scale = Math.min(3, 2200 / Math.max(picture.width, picture.height));
+  const c = Object.assign(document.createElement('canvas'), { width: Math.round(picture.width * scale), height: Math.round(picture.height * scale) });
+  c.getContext('2d').drawImage(picture, 0, 0, c.width, c.height);
+  const text = await readText(c);
+  return { text, clues: analyseContent(text, { read: true }) };
+}
+
+const META = { tiff: true, exif: true, gps: true, xmp: true, iptc: true, jfif: false, icc: false, userComment: true, mergeOutput: true };
 
 const greyOf = (source, w, h) => {
   const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
@@ -107,10 +160,11 @@ const greyOf = (source, w, h) => {
 };
 
 async function image(file, bytes, type) {
-  const meta = (await exifr.parse(bytes.buffer, { tiff: true, exif: true, gps: true, xmp: true, iptc: true, jfif: false, icc: false, userComment: true, mergeOutput: true }).catch(() => null)) || {};
+  const meta = (await exifr.parse(bytes.buffer, META).catch(() => null)) || {};
   const r = analyseImage(bytes, meta, { type });
   let picture = null;
   try { picture = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch { /* the browser cannot show this format */ }
+  if (!picture) r.clues.push({ id: 'img_hidden', level: 'info' });
   if (!picture) return { ...r, view: { kind: 'img', photo: '' } };
   r.facts.dimensions = `${picture.width} × ${picture.height}`;
 
@@ -124,7 +178,14 @@ async function image(file, bytes, type) {
 
   const scale = Math.min(1, 1600 / Math.max(picture.width, picture.height));
   const w = Math.round(picture.width * scale), h = Math.round(picture.height * scale);
-  const copies = await new Promise((ok) => {
+  const copies = await copiesIn(picture, w, h);
+  if (copies.areas.length) r.clues.push({ id: 'img_copy', level: 'medium' });
+  return { ...r, view: { kind: 'img', photo: URL.createObjectURL(new Blob([bytes], { type: `image/${type === 'jpg' ? 'jpeg' : type === 'tif' ? 'tiff' : type}` })), ela: await compressionMap(picture, w, h), copies } };
+}
+
+/** Copied areas, with their position as a share of the picture. */
+async function copiesIn(picture, w, h) {
+  const found = await new Promise((ok) => {
     const worker = new Worker(new URL('./core/copies.worker.js', import.meta.url), { type: 'module' });
     const end = (v) => { worker.terminate(); ok(v); };
     worker.onmessage = (e) => end(e.data);
@@ -132,8 +193,7 @@ async function image(file, bytes, type) {
     const grey = greyOf(picture, w, h);
     worker.postMessage({ grey, w, h }, [grey.buffer]);
   });
-  if (copies.areas.length) r.clues.push({ id: 'img_copy', level: 'medium' });
-  return { ...r, view: { kind: 'img', photo: URL.createObjectURL(new Blob([bytes], { type: `image/${type === 'jpg' ? 'jpeg' : type === 'tif' ? 'tiff' : type}` })), w, h, ela: await compressionMap(picture, w, h), copies: { skipped: copies.skipped, areas: copies.areas.map((a) => ({ x: a.x / w, y: a.y / h, w: a.w / w, h: a.h / h })) } } };
+  return { skipped: found.skipped, areas: found.areas.map((a) => ({ x: a.x / w, y: a.y / h, w: a.w / w, h: a.h / h })) };
 }
 
 /** Save the picture once more as JPEG and show how much each area changes. */

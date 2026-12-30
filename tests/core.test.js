@@ -3,18 +3,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, openAsBlob } from 'node:fs';
 import exifr from '../site/vendor/exifr.mjs';
-import { levelOf, sniff, typeClue, provenance, dateClues, xmlText } from '../site/js/core/util.js';
-import { analysePdf, revisions, mixedFonts, parsePdfDate, parseXmp, findXmp } from '../site/js/core/pdf.js';
+import { levelOf, verdict, sniff, typeClue, provenance, dateClues, xmlText } from '../site/js/core/util.js';
+import { analysePdf, pictures, revisions, mixedFonts, parsePdfDate, parseXmp, findXmp } from '../site/js/core/pdf.js';
 import { analyseOffice } from '../site/js/core/office.js';
 import { analyseImage, correlation } from '../site/js/core/image.js';
 import { readContainer, analyseVideo, answerClues } from '../site/js/core/video.js';
 import { analyseText, checkLink, findLinks, imitates, baseDomain } from '../site/js/core/text.js';
+import { analyseContent, checkSum, findDates, luhn } from '../site/js/core/content.js';
 import { readMrz, checkIban, sameName, analyseIdentity } from '../site/js/core/identity.js';
 
 const bin = (p) => new Uint8Array(readFileSync(new URL(p, import.meta.url)));
 const json = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
 const ids = (r) => r.clues.map((c) => c.id);
 const sets = { phrases: json('../site/data/phrases.json'), brands: json('../site/data/brands.json') };
+// Specimen published in ICAO Doc 9303.
+const PASS = 'P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<\nL898902C36UTO7408122F1204159ZE184226B<<<<<10';
+const CARD = 'I<UTOD231458907<<<<<<<<<<<<<<<\n7408122F1204159UTO<<<<<<<<<<<6\nERIKSSON<<ANNA<MARIA<<<<<<<<<<';
 const NOW = new Date('2026-12-30T12:00:00Z');
 
 test('level follows the weight of the clues', () => {
@@ -144,9 +148,6 @@ test('links: imitation, disguise and real sites', () => {
   assert.deepEqual(findLinks('see www.example.com/a. mail me@site.com'), ['http://www.example.com/a']);
 });
 
-// Specimen published in ICAO Doc 9303.
-const PASS = 'P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<\nL898902C36UTO7408122F1204159ZE184226B<<<<<10';
-const CARD = 'I<UTOD231458907<<<<<<<<<<<<<<<\n7408122F1204159UTO<<<<<<<<<<<6\nERIKSSON<<ANNA<MARIA<<<<<<<<<<';
 test('identity: check digits, names and dates', () => {
   const p = readMrz(PASS, NOW);
   assert.deepEqual([p.bad.length, p.last, p.first, p.number], [0, 'ERIKSSON', 'ANNA MARIA', 'L898902C3']);
@@ -179,6 +180,54 @@ test('hostile input: no pattern can freeze the page', () => {
 test('ordinary messages and unrelated sites raise no alarm', () => {
   for (const m of ['Your verification code is 482913. Do not share it with anyone.', 'Merci pour le virement, bien reçu.', 'He pagado la cena, me debes 15 euros.', 'Ihr Termin ist am Montag um 9 Uhr.', '您的验证码是 482913，请勿告诉他人。', 'تم توصيل طلبك، شكرا لك.']) assert.deepEqual(ids(analyseText(m, sets)), [], m);
   for (const u of ['https://orangetheory.com', 'https://pineapple.com', 'https://unsplash.com']) assert.deepEqual(checkLink(u, sets.brands).clues, [], u);
+});
+
+test('a file with nothing to go on is "unclear", not clean', () => {
+  assert.equal(verdict([{ id: 'pdf_scan', level: 'info' }]), 'unclear');
+  assert.equal(verdict([{ id: 'img_stripped', level: 'info' }]), 'unclear');
+  assert.equal(verdict([]), 'none');
+  const page = new TextEncoder().encode('%PDF-1.7');
+  const r = analysePdf(page, { info: { Producer: 'Microsoft: Print To PDF', Author: 'PC' }, pages: 1, textPages: 0 });
+  assert.deepEqual(ids(r), ['pdf_print', 'pdf_scan']);
+  assert.ok(!ids(analysePdf(page, { info: { Producer: 'Microsoft: Print To PDF' }, pages: 1, textPages: 1 })).includes('pdf_print'));
+});
+
+test('content: totals', () => {
+  const bill = (t) => `Item Amount\nDesign 400.00\nHosting, 12 months 240.00\nSupport 180.00\nTotal ${t}`;
+  assert.equal(checkSum(bill('820.00')).ok, true);
+  assert.equal(checkSum(bill('9,820.00')).ok, false);
+  assert.equal(checkSum(bill('1.820,00')).total, 1820);
+  assert.equal(checkSum(bill('984.00').replace('Total', 'VAT 20% 164.00\nTotal')), null);
+  assert.equal(checkSum('Total 10.00'), null);
+});
+
+test('content: ID numbers, dates and machine-readable lines', () => {
+  const c = (t, o) => analyseContent(t, o, NOW).map((x) => x.id);
+  const base = '78419800000000';
+  const good = [...'0123456789'].map((d) => base + d).find(luhn);
+  const show = (n) => `${n.slice(0, 3)}-${n.slice(3, 7)}-${n.slice(7, 14)}-${n[14]}`;
+  const bad = base + ((+good[14] + 1) % 10);
+  assert.deepEqual(c(`Resident ${show(good)}`), ['uae_ok', 'official_uae']);
+  assert.ok(c(`Resident ${show(bad)}`).includes('uae_bad'));
+  assert.ok(c('Identity Card\nIssuing Date 05/03/2026\nExpiry Date 04/03/2024').includes('date_order'));
+  assert.ok(c('Meeting on 31/02/2026').includes('date_wrong'));
+  assert.deepEqual(c('Meeting on 12/25/2026 and 2026-01-31'), []);
+  assert.equal(findDates('phone 12.34.5678.90').length, 0);
+  // Recognition often loses fillers and mixes up 0 and O.
+  const read = PASS.replace('<<<<<<<<<<<<<<<<<<<', '<<<<<<<<<<<<<<').replace('7408122', '74O8122');
+  assert.ok(c('PASSPORT\n' + read).includes('mrz_ok'));
+  assert.ok(c('PASSPORT\nDate of birth 13/08/1974\n' + PASS).includes('mrz_differs'));
+  assert.ok(!c('PASSPORT\nDate of birth 12/08/1974\n' + PASS).includes('mrz_differs'));
+  assert.ok(c('PASSPORT\n' + PASS.replace('7408122', '7508122')).includes('mrz_bad'));
+  assert.ok(c('Pay to IBAN GB82 WEST 1234 5698 7654 33').includes('iban_text'));
+  assert.deepEqual(c('Pay to IBAN GB82 WEST 1234 5698 7654 32'), []);
+  assert.deepEqual(c('The sample rate of the audio is high.'), []);
+});
+
+test('PDF: pictures stored inside are found', () => {
+  const jpg = '\xff\xd8\xffdata';
+  const raw = Uint8Array.from(`<</Filter/DCTDecode/Length 9>>stream\n${jpg}\nendstream`, (x) => x.charCodeAt(0));
+  assert.equal(pictures(raw).length, 1);
 });
 
 test('every language has every text, with the same placeholders', () => {

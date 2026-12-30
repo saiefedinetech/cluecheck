@@ -27,6 +27,9 @@ export function pngText(b) {
 
 const text = (v) => (v && typeof v === 'object' && 'value' in v ? v.value : v);
 
+/** Only the clues that still mean something for a picture placed inside a document. */
+export const insideClues = (bytes, meta) => analyseImage(bytes, meta, { type: 'jpg' }).clues.filter((c) => /^(ai_|c2pa|img_editor)/.test(c.id));
+
 export function analyseImage(bytes, meta = {}, { type = '' } = {}) {
   const raw = latin1(bytes);
   const chunks = type === 'png' ? pngText(bytes) : {};

@@ -5,6 +5,24 @@ import { latin1, utf8, dateClues, xmlText } from './util.js';
 const EDITORS = /ilovepdf|sejda|smallpdf|pdfescape|pdffiller|dochub|pdf24|foxit (?:phantom|pdf editor)|phantompdf|nitro|pdfelement|wondershare|pdf-?xchange|soda ?pdf|master pdf|pdf expert|xodo|pdfsam|pdf candy|pdf2go|inkscape|libreoffice draw|pymupdf|pypdf|pdf-lib|qpdf|itext ?sharp|pdftk/i;
 const DESIGN = /photoshop|illustrator|gimp|canva|coreldraw|affinity|figma|pixelmator|paint\.net|photopea|imagemagick/i;
 
+// Software that turns whatever is on the screen into a PDF. The first group is not used by scanners.
+const PRINTERS = /microsoft: print to pdf|cutepdf|dopdf|novapdf|bullzip|pdfcreator|primopdf|img2pdf|imagetopdf|jpg ?to ?pdf|image ?to ?pdf|convertapi|pdf24 creator/i;
+const SYSTEM = /quartz pdfcontext|skia\/pdf|android|chromium/i;
+
+/** JPEG pictures stored in the file exactly as they were added, with their own details. */
+export function pictures(bytes, raw = latin1(bytes), limit = 12) {
+  const out = [];
+  for (let at = raw.indexOf('/DCTDecode'); at >= 0 && out.length < limit; at = raw.indexOf('/DCTDecode', at + 10)) {
+    const start = raw.indexOf('stream', at);
+    if (start < 0 || start - at > 2000) continue;
+    const from = raw.indexOf('\xff\xd8\xff', start);
+    const end = raw.indexOf('endstream', start);
+    if (from < 0 || end < 0 || from > start + 12) continue;
+    out.push(bytes.subarray(from, end));
+  }
+  return out;
+}
+
 export function parsePdfDate(text) {
   const m = /(\d{4})-?(\d\d)?-?(\d\d)?[T ]?(\d\d)?:?(\d\d)?:?(\d\d)?(?:\.\d+)?(?:(Z)|([+-])(\d\d)'?:?(\d\d)?)?/.exec(text || '');
   if (!m) return null;
@@ -67,7 +85,11 @@ export function analysePdf(bytes, { info = {}, xmp = {}, annotations = [], textP
   if (fontMix.length) clues.push({ id: 'pdf_fonts', level: 'medium', p: { text: fontMix.slice(0, 3).map((f) => f.text).join(', ') } });
   if (hasScript) clues.push({ id: 'pdf_script', level: 'medium' });
   if (attachments) clues.push({ id: 'pdf_attach', level: 'info', p: { n: attachments } });
-  if (pages && !textPages) clues.push({ id: 'pdf_scan', level: 'info' });
+  if (pages && !textPages) {
+    const tool = PRINTERS.exec(software) || SYSTEM.exec(software);
+    if (tool) clues.push({ id: 'pdf_print', level: PRINTERS.test(software) ? 'medium' : 'weak', p: { name: tool[0], who: info.Author || '-' } });
+    clues.push({ id: 'pdf_scan', level: 'info' });
+  }
   if (!software && !created && !modified) clues.push({ id: 'no_meta', level: 'info' });
 
   return {
