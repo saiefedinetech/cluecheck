@@ -1,3 +1,4 @@
+// ClueCheck by Saiefedine Nefzi. MIT licence.
 export const LANGS = { en: 'English', fr: 'Français', es: 'Español', it: 'Italiano', de: 'Deutsch', zh: '中文', ar: 'العربية' };
 let texts = {}, base = {};
 export let lang = 'en';

@@ -1,3 +1,4 @@
+// ClueCheck by Saiefedine Nefzi. MIT licence.
 // PDF structure checks on the raw bytes, plus font checks on text positions supplied by PDF.js.
 import { latin1, utf8, dateClues } from './util.js';
 

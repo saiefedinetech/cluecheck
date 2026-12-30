@@ -1,3 +1,4 @@
+// ClueCheck by Saiefedine Nefzi. MIT licence.
 const P = {
   doc: '<path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
   img: '<rect x="3" y="4" width="18" height="16" rx="2.500"/><path d="m4 17 5-5 4 4 3-3 4 4"/><circle cx="15.500" cy="8.500" r="1.200"/>',

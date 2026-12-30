@@ -1,3 +1,4 @@
+// ClueCheck by Saiefedine Nefzi. MIT licence.
 // Small local server for development: node scripts/serve.js [port]
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';

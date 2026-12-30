@@ -1,3 +1,4 @@
+// ClueCheck by Saiefedine Nefzi. MIT licence.
 // Message and link checks. Works offline: no link is ever opened.
 
 const LETTERS = { а: 'a', в: 'b', с: 'c', ԁ: 'd', е: 'e', һ: 'h', і: 'i', ј: 'j', к: 'k', ӏ: 'l', м: 'm', о: 'o', р: 'p', ԛ: 'q', ѕ: 's', т: 't', у: 'y', х: 'x', ո: 'n', ν: 'v', ο: 'o', α: 'a', ε: 'e', ι: 'i', κ: 'k', ρ: 'p', τ: 't', υ: 'u', χ: 'x', η: 'n', ı: 'i', ɡ: 'g' };

@@ -1,3 +1,4 @@
+// ClueCheck by Saiefedine Nefzi. MIT licence.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, openAsBlob } from 'node:fs';

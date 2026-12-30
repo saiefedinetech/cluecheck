@@ -1,3 +1,4 @@
+// ClueCheck by Saiefedine Nefzi. MIT licence.
 // Helpers shared by every check. Nothing here touches the page, so the tests can run in Node.
 
 export const WEIGHT = { strong: 0.7, medium: 0.35, weak: 0.15, info: 0, good: 0 };

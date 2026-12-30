@@ -1,3 +1,4 @@
+// ClueCheck by Saiefedine Nefzi. MIT licence.
 // Video container checks (MP4, MOV, WebM). Reads only the index of the file, so large videos stay fast.
 import { latin1, utf8, aiName, provenance, provenanceClues, dateClues } from './util.js';
 

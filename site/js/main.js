@@ -1,3 +1,4 @@
+// ClueCheck by Saiefedine Nefzi. MIT licence.
 import { t, setLanguage, firstLanguage, lang, LANGS, num, day, shortDay, moment, ago, country } from './i18n.js';
 import { icon, logo } from './icons.js';
 import * as store from './store.js';

@@ -1,3 +1,4 @@
+// ClueCheck by Saiefedine Nefzi. MIT licence.
 // Runs one check: reads the input, calls the right analysis and returns a result with its previews.
 import { levelOf, sha256, sniff, typeClue, extOf, latin1 } from './core/util.js';
 import { analysePdf, findXmp, parseXmp, mixedFonts } from './core/pdf.js';

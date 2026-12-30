@@ -1,3 +1,4 @@
+// ClueCheck by Saiefedine Nefzi. MIT licence.
 // Photo checks: metadata, provenance labels, embedded preview and copied areas.
 import { latin1, utf8, aiName, provenance, provenanceClues, dateClues } from './util.js';
 

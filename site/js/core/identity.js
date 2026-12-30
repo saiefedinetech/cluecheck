@@ -1,3 +1,4 @@
+// ClueCheck by Saiefedine Nefzi. MIT licence.
 // Check digits of passports and ID cards (ICAO 9303) and of bank account numbers (IBAN, ISO 13616).
 
 const value = (c) => (c === '<' ? 0 : /\d/.test(c) ? +c : c.charCodeAt(0) - 55);

@@ -1,3 +1,4 @@
+// ClueCheck by Saiefedine Nefzi. MIT licence.
 // Settings and history live in this browser only. Storage can be blocked, so every access is guarded.
 const KEY = 'cluecheck';
 const blank = { lang: '', name: '', keep: true, history: [] };

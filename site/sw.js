@@ -1,3 +1,4 @@
+// ClueCheck by Saiefedine Nefzi. MIT licence.
 // Keeps the site usable without a connection. The network always comes first, so updates are never held back.
 const CACHE = 'cluecheck-1';
 self.addEventListener('install', () => self.skipWaiting());

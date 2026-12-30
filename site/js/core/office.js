@@ -1,3 +1,4 @@
+// ClueCheck by Saiefedine Nefzi. MIT licence.
 // Word, Excel and PowerPoint files are ZIP archives of XML. This reads the few parts that record editing history.
 import { utf8, dateClues, aiName } from './util.js';
 

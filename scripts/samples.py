@@ -1,3 +1,4 @@
+# ClueCheck by Saiefedine Nefzi. MIT licence.
 """Builds the example files in site/samples and the test files in tests/files. Every name and number is invented.
 Needs: pip install reportlab pypdf pillow numpy scikit-image   and ffmpeg."""
 import io, subprocess, sys, zipfile
