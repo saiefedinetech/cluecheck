@@ -352,5 +352,8 @@
  "c.iban_ok": "IBAN ist korrekt aufgebaut",
  "d.iban_ok": "Das Land ist {country}. Das zeigt nicht, wem das Konto gehört.",
  "c.iban_bad": "IBAN ist ungültig",
- "d.iban_bad": "Prüfziffern oder Länge stimmen nicht. Suche nach Tippfehlern und frage dann den Absender."
+ "d.iban_bad": "Prüfziffern oder Länge stimmen nicht. Suche nach Tippfehlern und frage dann den Absender.",
+ "err.show": "Dein Browser kann dieses Bild nicht anzeigen. Nur die Dateiangaben wurden geprüft, nicht das Bild selbst.",
+ "c.pdf_part": "Nur ein Teil des Textes wurde geprüft",
+ "d.pdf_part": "Das Dokument ist lang. Text und Schriften wurden auf den ersten {n} Seiten geprüft."
 }

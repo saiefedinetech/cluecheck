@@ -1,6 +1,6 @@
 // ClueCheck by Saiefedine Nefzi. MIT licence.
 // Word, Excel and PowerPoint files are ZIP archives of XML. This reads the few parts that record editing history.
-import { utf8, dateClues, aiName } from './util.js';
+import { utf8, dateClues, aiName, xmlText } from './util.js';
 
 export async function unzip(bytes, want) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -22,7 +22,9 @@ export async function unzip(bytes, want) {
     const local = view.getUint32(at + 42, true);
     const name = utf8(bytes.subarray(at + 46, at + 46 + nameLen));
     names.push(name);
-    if (want.test(name) && full < 60e6) {
+    if (want.test(name)) {
+      // A part that is too big is refused. Skipping it would look like a clean result.
+      if (full > 60e6) throw new Error('unreadable');
       const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
       const data = bytes.subarray(start, start + size);
       files[name] = method === 0 ? utf8(data) : await inflate(data);
@@ -51,7 +53,7 @@ async function inflate(data) {
 }
 
 const unescape = (s) => s.replace(/&(amp|lt|gt|quot|apos);/g, (_, e) => ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" })[e]);
-const tag = (xml, name) => unescape(new RegExp(`<${name}[^>]*>([^<]*)</${name}>`).exec(xml || '')?.[1] || '').trim();
+const tag = (xml, name) => unescape(xmlText(xml || '', name)).trim();
 
 export async function analyseOffice(bytes) {
   const { names, files } = await unzip(bytes, /^(docProps\/(core|app)\.xml|word\/(document|settings)\.xml|xl\/workbook\.xml|\[Content_Types\]\.xml)$/);

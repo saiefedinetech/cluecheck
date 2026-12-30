@@ -157,7 +157,7 @@ ${v.versions.length ? `<div class="card versions"><h2>${T('ver.title')}</h2><p>$
   if (v.kind === 'vid' && v.src) return `<div class="card">${file}<video id="video" src="${v.src}" controls playsinline preload="auto"></video>
 <div class="seg"><button type="button" data-step="-1" aria-label="${T('vid.back')}" title="${T('vid.back')}">${icon('prev', 'flip')}</button><button type="button" data-step="1" aria-label="${T('vid.fwd')}" title="${T('vid.fwd')}">${icon('next', 'flip')}</button><button type="button" data-slow aria-pressed="false">${T('vid.slow')}</button></div>
 <h2>${T('vid.frames')}</h2><div class="film">${v.frames.map((f) => `<button type="button" data-at="${f.at}" aria-label="${esc(factValue('seconds', f.at))}"><img src="${f.src}" alt=""></button>`).join('')}</div></div>`;
-  return `<div class="card">${file}${r.tool === 'vid' ? `<p class="muted">${T('err.play')}</p>` : ''}</div>`;
+  return `<div class="card">${file}${r.tool === 'doc' ? '' : `<p class="muted">${T(r.tool === 'vid' ? 'err.play' : 'err.show')}</p>`}</div>`;
 }
 
 const questions = (r) => (r.tool === 'vid' && r.view ? `<section class="card ask noprint"><h2>${T('vid.q')}</h2><p>${T('vid.q_d')}</p>${QUESTIONS.map((q) => `<label><input type="checkbox" value="${q}"${r.answers.includes(q) ? ' checked' : ''}><span>${T('vid.' + q)}</span></label>`).join('')}</section>` : '');
@@ -323,6 +323,12 @@ for (const type of ['dragenter', 'dragover', 'dragleave', 'drop']) addEventListe
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#langs')?.hidden) { closeMenus(); $('.langbtn')?.focus(); } });
 document.addEventListener('click', (e) => { if (!app.contains(e.target)) closeMenus(); });
 addEventListener('hashchange', () => draw());
+
+// Another site must not show this page inside its own, where clicks could be hijacked.
+if (window.top !== window.self) {
+  app.textContent = 'ClueCheck';
+  throw new Error('ClueCheck does not run inside another page.');
+}
 
 await setLanguage(firstLanguage(store.get('lang')));
 draw();

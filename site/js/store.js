@@ -2,8 +2,10 @@
 // Settings and history live in this browser only. Storage can be blocked, so every access is guarded.
 const KEY = 'cluecheck';
 const blank = { lang: '', name: '', keep: true, history: [] };
+// Anything damaged or edited by hand is dropped, so it cannot break the pages.
+const valid = (h) => h && typeof h.id === 'string' && /^[\w-]{1,64}$/.test(h.id) && ['doc', 'img', 'vid', 'txt'].includes(h.tool) && ['none', 'some', 'many'].includes(h.level) && Number.isFinite(h.when) && Number.isFinite(h.ms) && Array.isArray(h.clues) && h.clues.every((c) => c && typeof c.id === 'string') && h.facts && typeof h.facts === 'object';
 let data = { ...blank };
-try { data = { ...blank, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; if (!Array.isArray(data.history)) data.history = []; } catch { /* start empty */ }
+try { data = { ...blank, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; data.history = Array.isArray(data.history) ? data.history.filter(valid) : []; if (typeof data.name !== 'string') data.name = ''; } catch { /* start empty */ }
 
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* storage is full or blocked */ } };
 export const get = (k) => data[k];

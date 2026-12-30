@@ -19,9 +19,9 @@
  },
  "money": {
   "en": ["gift ?cards?", "wire transfer", "western union|moneygram", "bitcoin|\\busdt\\b|crypto", "(send|transfer|pay|lend).{0,40}(money|funds|\\$|€|£|\\d{2,}|fee)", "new bank (account|details)", "customs (fee|charge)|(delivery|shipping|processing) fee"],
-  "fr": ["cartes? cadeaux?|transcash|pcs mastercard|neosurf", "bitcoin|\\busdt\\b|crypto", "(envoye|vire|transfere|paye|regle|prete).{0,40}(argent|euros?|€|\\d{2,}|dinars?|frais)", "virement", "nouveau(x)? (rib|compte bancaire|coordonnees bancaires)", "frais de (livraison|douane|port|dossier)"],
-  "es": ["tarjetas? (de )?regalo", "bitcoin|\\busdt\\b|cripto", "(envi|transfier|pag|prest).{0,40}(dinero|euros?|€|\\$|\\d{2,}|tasas?)", "bizum|transferencia", "nueva cuenta bancaria", "gastos de (envio|aduana)"],
-  "it": ["carte? regalo|buoni? regalo", "bitcoin|\\busdt\\b|cripto", "(invi|trasferi|pag|prest).{0,40}(soldi|denaro|euro|€|\\d{2,}|spese)", "bonifico|ricarica postepay", "nuovo (iban|conto)", "spese di (spedizione|dogana)"],
+  "fr": ["cartes? cadeaux?|transcash|pcs mastercard|neosurf", "bitcoin|\\busdt\\b|crypto", "(envoye|vire|transfere|paye|regle|prete).{0,40}(argent|euros?|€|\\d{2,}|dinars?|frais)", "(faire|faites|fais|effectue\\w*) un virement", "nouveau(x)? (rib|compte bancaire|coordonnees bancaires)", "frais de (livraison|douane|port|dossier)"],
+  "es": ["tarjetas? (de )?regalo", "bitcoin|\\busdt\\b|cripto", "\\b(envi|transfier|pagu?[ae]r?n?\\b|prest).{0,40}(dinero|euros?|€|\\$|\\d{2,}|tasas?)", "bizum|transferencia", "nueva cuenta bancaria", "gastos de (envio|aduana)"],
+  "it": ["carte? regalo|buoni? regalo", "bitcoin|\\busdt\\b|cripto", "\\b(invi|trasferi|pag(a|are|hi|ate)\\b|prest).{0,40}(soldi|denaro|euro|€|\\d{2,}|spese)", "bonifico|ricarica postepay", "nuovo (iban|conto)", "spese di (spedizione|dogana)"],
   "de": ["geschenkkarten?|gutscheinkarten?|paysafecard", "bitcoin|\\busdt\\b|krypto", "(uberweis|bezahl|zahl|schick|leih).{0,40}(geld|euro|€|\\d{2,}|gebuhr)", "neue (bankverbindung|iban|kontodaten)", "(zoll|versand|liefer)gebuhr"],
   "zh": ["礼品卡|充值卡", "比特币|虚拟货币|\\busdt\\b", "(转账|汇款|打款|付款|支付|借).{0,16}(元|钱|\\d{2,}|费)", "安全账户", "(关税|运费|手续费|保证金)"],
   "ar": ["بطاق(ة|ات) (هدايا|شحن|هدية)", "بيتكوين|عملات رقمية|usdt", "(حول|ارسل|ادفع|ابعث|سلف).{0,40}(المال|مبلغ|فلوس|الفلوس|دينار|ريال|درهم|دولار|رسوم|\\d{2,})", "حوالة|تحويل بنكي", "رسوم (التوصيل|الجمارك|الشحن)"]

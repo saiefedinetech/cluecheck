@@ -7,12 +7,13 @@ const load = async (code) => (await fetch(`i18n/${code}.json`)).json();
 
 export function firstLanguage(saved) {
   const asked = new URLSearchParams(location.search).get('lang');
-  return [asked, saved, ...(navigator.languages || []).map((l) => l.slice(0, 2).toLowerCase())].find((l) => l in LANGS) || 'en';
+  return [asked, saved, ...(navigator.languages || []).map((l) => l.slice(0, 2).toLowerCase())].find((l) => Object.hasOwn(LANGS, l || '')) || 'en';
 }
 
 export async function setLanguage(code) {
   if (!Object.keys(base).length) base = await load('en');
-  texts = code === 'en' ? base : await load(code);
+  if (!Object.hasOwn(LANGS, code)) code = 'en';
+  texts = code === 'en' ? base : await load(code).catch(() => { code = 'en'; return base; });
   lang = code;
   document.documentElement.lang = code === 'zh' ? 'zh-Hans' : code;
   document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';

@@ -352,5 +352,8 @@
  "c.iban_ok": "L’IBAN è ben formato",
  "d.iban_ok": "Il paese è {country}. Questo non dice di chi è il conto.",
  "c.iban_bad": "L’IBAN non è valido",
- "d.iban_bad": "Le cifre di controllo o la lunghezza sono errate. Cerca errori di battitura, poi chiedi al mittente."
+ "d.iban_bad": "Le cifre di controllo o la lunghezza sono errate. Cerca errori di battitura, poi chiedi al mittente.",
+ "err.show": "Il browser non può mostrare questa immagine. Sono stati controllati solo i dati del file, non l’immagine stessa.",
+ "c.pdf_part": "Controllata solo una parte del testo",
+ "d.pdf_part": "Il documento è lungo. Testo e caratteri sono stati controllati nelle prime {n} pagine."
 }

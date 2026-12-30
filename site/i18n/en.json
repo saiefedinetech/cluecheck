@@ -352,5 +352,8 @@
  "c.iban_ok": "IBAN is well formed",
  "d.iban_ok": "The country is {country}. This does not show who owns the account.",
  "c.iban_bad": "IBAN is not valid",
- "d.iban_bad": "The check digits or the length are wrong. Check for typing mistakes, then ask the sender."
+ "d.iban_bad": "The check digits or the length are wrong. Check for typing mistakes, then ask the sender.",
+ "err.show": "Your browser cannot show this picture. Only the file details were checked, not the picture itself.",
+ "c.pdf_part": "Only part of the text was checked",
+ "d.pdf_part": "This is a long document. Text and fonts were checked on the first {n} pages."
 }

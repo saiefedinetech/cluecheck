@@ -51,7 +51,7 @@ export function imitates(host, brands) {
     for (const l of labels) {
       const s = swap(l);
       if (l === brand || s === brand) return brand;
-      if (brand.length >= 6 && (l.includes(brand) || s.includes(brand) || distance(s, brand) === 1)) return brand;
+      if (brand.length >= 6 && brand !== 'orange' && (l.includes(brand) || s.includes(brand) || distance(s, brand) === 1)) return brand;
     }
   }
   return '';

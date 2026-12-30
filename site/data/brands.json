@@ -2,7 +2,7 @@
   "adobe": ["adobe.com"],
   "airbnb": ["airbnb.com"],
   "alibaba": ["alibaba.com"],
-  "aliexpress": ["aliexpress.com"],
+  "aliexpress": ["aliexpress.com", "aliexpress.us"],
   "alrajhi": ["alrajhibank.com.sa"],
   "amazon": ["amazon.com", "amazon.fr", "amazon.de", "amazon.co.uk", "amazon.es", "amazon.it", "amazon.ca", "amazon.co.jp", "amazon.com.br", "amazon.in", "amazonses.com", "amazonaws.com"],
   "ameli": ["ameli.fr"],

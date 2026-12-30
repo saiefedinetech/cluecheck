@@ -1,6 +1,6 @@
 // ClueCheck by Saiefedine Nefzi. MIT licence.
 // PDF structure checks on the raw bytes, plus font checks on text positions supplied by PDF.js.
-import { latin1, utf8, dateClues } from './util.js';
+import { latin1, utf8, dateClues, xmlText } from './util.js';
 
 const EDITORS = /ilovepdf|sejda|smallpdf|pdfescape|pdffiller|dochub|pdf24|foxit (?:phantom|pdf editor)|phantompdf|nitro|pdfelement|wondershare|pdf-?xchange|soda ?pdf|master pdf|pdf expert|xodo|pdfsam|pdf candy|pdf2go|inkscape|libreoffice draw|pymupdf|pypdf|pdf-lib|qpdf|itext ?sharp|pdftk/i;
 const DESIGN = /photoshop|illustrator|gimp|canva|coreldraw|affinity|figma|pixelmator|paint\.net|photopea|imagemagick/i;
@@ -78,7 +78,8 @@ export function analysePdf(bytes, { info = {}, xmp = {}, annotations = [], textP
 }
 
 export function parseXmp(text) {
-  const get = (tag) => new RegExp(`<${tag}[^>]*>([^<]+)</${tag}>`).exec(text)?.[1] || new RegExp(`${tag}="([^"]+)"`).exec(text)?.[1] || '';
+  const attribute = (tag) => { const at = text.indexOf(`${tag}="`); return at < 0 ? '' : text.slice(at + tag.length + 2, at + tag.length + 502).split('"')[0]; };
+  const get = (tag) => xmlText(text, tag) || attribute(tag);
   return { create: get('xmp:CreateDate'), modify: get('xmp:ModifyDate'), producer: get('pdf:Producer'), tool: get('xmp:CreatorTool') };
 }
 export const findXmp = (bytes) => {

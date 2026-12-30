@@ -352,5 +352,8 @@
  "c.iban_ok": "L’IBAN est bien formé",
  "d.iban_ok": "Le pays est {country}. Cela ne dit pas à qui appartient le compte.",
  "c.iban_bad": "L’IBAN n’est pas valable",
- "d.iban_bad": "Les chiffres de contrôle ou la longueur sont faux. Cherchez une faute de frappe, puis demandez à l’expéditeur."
+ "d.iban_bad": "Les chiffres de contrôle ou la longueur sont faux. Cherchez une faute de frappe, puis demandez à l’expéditeur.",
+ "err.show": "Votre navigateur ne peut pas afficher cette image. Seules les données du fichier ont été vérifiées, pas l’image elle-même.",
+ "c.pdf_part": "Une partie du texte a été vérifiée",
+ "d.pdf_part": "Ce document est long. Le texte et les polices ont été vérifiés sur les {n} premières pages."
 }

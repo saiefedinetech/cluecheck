@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, openAsBlob } from 'node:fs';
 import exifr from '../site/vendor/exifr.mjs';
-import { levelOf, sniff, typeClue, provenance, dateClues } from '../site/js/core/util.js';
+import { levelOf, sniff, typeClue, provenance, dateClues, xmlText } from '../site/js/core/util.js';
 import { analysePdf, revisions, mixedFonts, parsePdfDate, parseXmp, findXmp } from '../site/js/core/pdf.js';
 import { analyseOffice } from '../site/js/core/office.js';
 import { analyseImage, correlation } from '../site/js/core/image.js';
@@ -163,6 +163,22 @@ test('IBAN', () => {
   assert.ok(checkIban('TN59 1000 6035 1835 9847 8831').ok);
   assert.ok(!checkIban('GB82 WEST 1234 5698 7654 33').ok);
   assert.equal(checkIban('DE89 3704 0044 0532 0130').reason, 'length');
+});
+
+test('hostile input: no pattern can freeze the page', () => {
+  const start = performance.now();
+  parseXmp('<xmp:CreateDate '.repeat(60000));
+  parseXmp('<xmp:CreateDate>'.repeat(60000));
+  analyseText('a'.repeat(20000), sets);
+  analyseText('a.'.repeat(10000), sets);
+  revisions('startxref' + ' '.repeat(200000));
+  assert.ok(performance.now() - start < 5000);
+  assert.equal(xmlText('<a:b x="1">two</a:b>', 'a:b'), 'two');
+});
+
+test('ordinary messages and unrelated sites raise no alarm', () => {
+  for (const m of ['Your verification code is 482913. Do not share it with anyone.', 'Merci pour le virement, bien reçu.', 'He pagado la cena, me debes 15 euros.', 'Ihr Termin ist am Montag um 9 Uhr.', '您的验证码是 482913，请勿告诉他人。', 'تم توصيل طلبك، شكرا لك.']) assert.deepEqual(ids(analyseText(m, sets)), [], m);
+  for (const u of ['https://orangetheory.com', 'https://pineapple.com', 'https://unsplash.com']) assert.deepEqual(checkLink(u, sets.brands).clues, [], u);
 });
 
 test('every language has every text, with the same placeholders', () => {

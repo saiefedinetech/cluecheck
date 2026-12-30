@@ -37,7 +37,7 @@ export async function runFile(tool, file) {
     if (type === 'pdf') r = await pdf(bytes);
     else if (type === 'zip') r = await analyseOffice(bytes);
     else if (tool === 'img') r = await image(file, bytes, type);
-    else r = await video(file);
+    else r = await video(file, type);
   } catch (e) {
     if (e instanceof Problem) throw e;
     if (e?.message === 'unsupported') throw new Problem('type', { list: rule.list });
@@ -62,7 +62,7 @@ async function pdf(bytes) {
   const info = (await doc.getMetadata().catch(() => ({}))).info || {};
   const annotations = [], fontMix = [];
   let textPages = 0;
-  const last = Math.min(doc.numPages, 40);
+  const last = Math.min(doc.numPages, 100);
   for (let n = 1; n <= last; n++) {
     const page = await doc.getPage(n);
     for (const a of await page.getAnnotations()) annotations.push(a.subtype);
@@ -80,9 +80,11 @@ async function pdf(bytes) {
     hasScript: !!scripts || /\/S\s*\/(JavaScript|Launch)\b/.test(latin1(bytes)),
     attachments: files ? (files.size ?? Object.keys(files).length) : 0,
   });
+  if (doc.numPages > last) r.clues.push({ id: 'pdf_part', level: 'info', p: { n: last } });
   const page = await doc.getPage(fontMix[0]?.page || 1);
-  const view = page.getViewport({ scale: 1100 / page.getViewport({ scale: 1 }).width });
-  const canvas = Object.assign(document.createElement('canvas'), { width: view.width, height: view.height });
+  const size = page.getViewport({ scale: 1 });
+  const view = page.getViewport({ scale: Math.min(1100 / size.width, 3000 / size.height) });
+  const canvas = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(view.width)), height: Math.max(1, Math.round(view.height)) });
   await page.render({ canvas, viewport: view }).promise;
   const marks = fontMix.filter((f) => f.page === page.pageNumber).map((f) => {
     const [x1, y1] = view.convertToViewportPoint(f.x, f.y - f.h * 0.25);
@@ -131,7 +133,7 @@ async function image(file, bytes, type) {
     worker.postMessage({ grey, w, h }, [grey.buffer]);
   });
   if (copies.areas.length) r.clues.push({ id: 'img_copy', level: 'medium' });
-  return { ...r, view: { kind: 'img', photo: URL.createObjectURL(file), w, h, ela: await compressionMap(picture, w, h), copies: { skipped: copies.skipped, areas: copies.areas.map((a) => ({ x: a.x / w, y: a.y / h, w: a.w / w, h: a.h / h })) } } };
+  return { ...r, view: { kind: 'img', photo: URL.createObjectURL(new Blob([bytes], { type: `image/${type === 'jpg' ? 'jpeg' : type === 'tif' ? 'tiff' : type}` })), w, h, ela: await compressionMap(picture, w, h), copies: { skipped: copies.skipped, areas: copies.areas.map((a) => ({ x: a.x / w, y: a.y / h, w: a.w / w, h: a.h / h })) } } };
 }
 
 /** Save the picture once more as JPEG and show how much each area changes. */
@@ -155,10 +157,11 @@ async function compressionMap(picture, w, h) {
   return URL.createObjectURL(await new Promise((ok) => c.toBlob(ok, 'image/webp', 0.85)));
 }
 
-async function video(file) {
+async function video(file, kind) {
   const box = await readContainer(file);
   const r = analyseVideo(box);
-  const src = URL.createObjectURL(file);
+  // The type is set here, because a file can claim to be a web page.
+  const src = URL.createObjectURL(file.slice(0, file.size, kind === 'webm' ? 'video/webm' : 'video/mp4'));
   const shot = await frames(src).catch(() => null);
   if (shot) { r.facts.dimensions = `${shot.w} × ${shot.h}`; r.facts.seconds = shot.seconds; } else if (box.seconds) r.facts.seconds = box.seconds;
   return { ...r, view: { kind: 'vid', src: shot ? src : '', frames: shot?.list || [] } };

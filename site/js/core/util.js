@@ -11,6 +11,20 @@ export function levelOf(clues) {
   return score >= 0.65 ? 'many' : score > 0 ? 'some' : 'none';
 }
 
+/** Text of the first <name …>text</name>. Plain searching, because a pattern can be made to run for minutes. */
+export function xmlText(xml, name) {
+  let at = -1;
+  while ((at = xml.indexOf(`<${name}`, at + 1)) >= 0) {
+    if (!/[\s>/]/.test(xml[at + name.length + 1] || '')) continue;
+    const open = xml.indexOf('>', at);
+    if (open < 0) return '';
+    if (xml[open - 1] === '/') continue;
+    const close = xml.indexOf('<', open);
+    return close > 0 && xml.startsWith(`</${name}`, close) ? xml.slice(open + 1, close).slice(0, 500) : '';
+  }
+  return '';
+}
+
 export const warnings = (clues) => clues.filter((c) => WEIGHT[c.level] > 0);
 
 export const latin1 = (bytes) => {
