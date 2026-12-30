@@ -1,0 +1,47 @@
+{
+ "urgent": {
+  "en": ["\\burgent", "immediately", "within (the next )?\\d+ ?(hours?|h|min)", "(account|card|access|parcel|package|subscription).{0,50}(suspend|block|lock|limit|on hold|expire|deactivat|closed)", "final (notice|warning|reminder)", "last chance", "act now", "right away", "before it.?s too late", "expires (today|tonight|soon)"],
+  "fr": ["\\burgent", "immediatement", "(compte|carte|colis|abonnement|acces|dossier).{0,50}(suspendu|bloque|limite|desactive|expire|en attente)", "derniere? (chance|rappel|avis)", "(sous|dans les) \\d+ ?h", "au plus vite", "action requise", "expire (aujourd|ce soir|bientot)"],
+  "es": ["\\burgente", "inmediatamente", "(cuenta|tarjeta|paquete|suscripcion|acceso).{0,50}(suspendid|bloquead|limitad|restringid|caduca|retenid)", "ultim[oa] (aviso|oportunidad)", "en (las proximas )?\\d+ ?h", "cuanto antes", "caduca (hoy|pronto)"],
+  "it": ["\\burgente", "immediatamente", "(conto|carta|pacco|abbonamento|account|accesso).{0,50}(sospes|bloccat|limitat|disattivat|scadut|in attesa)", "ultim[oa] (avviso|possibilita|occasione)", "entro \\d+ ?(ore|h)", "il prima possibile", "scade (oggi|presto)"],
+  "de": ["\\bdringend", "sofort", "umgehend", "(konto|karte|paket|abo|zugang).{0,50}(gesperrt|eingeschrankt|deaktiviert|blockiert|ablauf|zuruckgehalten)", "letzte (chance|mahnung|erinnerung|warnung)", "innerhalb (von )?\\d+ ?(stunden|std|h)", "lauft (heute|bald) ab"],
+  "zh": ["紧急", "立即", "马上", "尽快", "\\d+ ?小时内", "最后(通知|机会|警告)", "(账户|帐户|账号|银行卡|包裹).{0,20}(冻结|停用|锁定|异常|暂停|过期|扣留)"],
+  "ar": ["عاجل", "فورا", "حالا", "(حسابك|بطاقتك|محفظتك|اشتراكك|طردك).{0,60}(تعليق|معلق|ايقاف|موقوف|حظر|محظور|تجميد|مجمد|انتهت|ستنتهي|اغلاق|محتجز)", "(تعليق|ايقاف|حظر|تجميد|اغلاق).{0,30}(حسابك|بطاقتك|محفظتك|اشتراكك)", "خلال \\d+ ?(ساع|دقي)", "(اشعار نهائي|اخر انذار|اخر فرصة)"]
+ },
+ "secret": {
+  "en": ["(send|give|tell|enter|confirm|verify|update|share|provide|reply with).{0,50}(password|passcode|\\bpin\\b|\\bcode\\b|card (number|details)|cvv|bank details|login|identity|account (details|information))", "(verify|confirm|update) your (account|identity|payment|details)"],
+  "fr": ["(envoye|donne|saisi|entre|communique|confirme|verifie|renseigne|transmet|mettez a jour).{0,50}(mot de passe|\\bcode\\b|carte|identifiant|coordonnees|cryptogramme|\\brib\\b|identite|votre compte)"],
+  "es": ["(envi|da|introduz|ingres|confirm|verifi|actualic|comparta|facilit).{0,50}(contrasena|\\bcodigo|\\bpin\\b|tarjeta|datos (bancarios|personales)|\\bcvv\\b|su cuenta|identidad)"],
+  "it": ["(invi|inseri|conferm|verific|aggiorn|comunic|forni).{0,50}(password|\\bcodice|\\bpin\\b|carta|credenziali|dati (bancari|personali)|\\bcvv\\b|conto|identita)"],
+  "de": ["(passwort|\\bpin\\b|\\btan\\b|\\bcode\\b|kartendaten|kartennummer|zugangsdaten|bankdaten|\\bkonto|identitat).{0,60}(send|schick|eingeb|bestatig|mitteil|aktualisier|verifizier)", "(send|schick|geben sie|bestatig|aktualisier|verifizier).{0,60}(passwort|\\bpin\\b|\\btan\\b|\\bcode\\b|kartendaten|zugangsdaten|bankdaten|\\bkonto|identitat)"],
+  "zh": ["(发送|提供|输入|填写|告诉|回复|确认|验证|更新).{0,16}(密码|验证码|银行卡|卡号|身份证|账户|帐户|个人信息)"],
+  "ar": ["(تاكيد|اكد|تحديث|حدث|تحقق من|ادخل|ادخال|ارسل|اعط|شارك).{0,40}(حسابك|معلوماتك|بياناتك|هويتك|كلمة السر|كلمة المرور|الرقم السري|بطاقتك|الرمز|الكود)"]
+ },
+ "money": {
+  "en": ["gift ?cards?", "wire transfer", "western union|moneygram", "bitcoin|\\busdt\\b|crypto", "(send|transfer|pay|lend).{0,40}(money|funds|\\$|€|£|\\d{2,}|fee)", "new bank (account|details)", "customs (fee|charge)|(delivery|shipping|processing) fee"],
+  "fr": ["cartes? cadeaux?|transcash|pcs mastercard|neosurf", "bitcoin|\\busdt\\b|crypto", "(envoye|vire|transfere|paye|regle|prete).{0,40}(argent|euros?|€|\\d{2,}|dinars?|frais)", "virement", "nouveau(x)? (rib|compte bancaire|coordonnees bancaires)", "frais de (livraison|douane|port|dossier)"],
+  "es": ["tarjetas? (de )?regalo", "bitcoin|\\busdt\\b|cripto", "(envi|transfier|pag|prest).{0,40}(dinero|euros?|€|\\$|\\d{2,}|tasas?)", "bizum|transferencia", "nueva cuenta bancaria", "gastos de (envio|aduana)"],
+  "it": ["carte? regalo|buoni? regalo", "bitcoin|\\busdt\\b|cripto", "(invi|trasferi|pag|prest).{0,40}(soldi|denaro|euro|€|\\d{2,}|spese)", "bonifico|ricarica postepay", "nuovo (iban|conto)", "spese di (spedizione|dogana)"],
+  "de": ["geschenkkarten?|gutscheinkarten?|paysafecard", "bitcoin|\\busdt\\b|krypto", "(uberweis|bezahl|zahl|schick|leih).{0,40}(geld|euro|€|\\d{2,}|gebuhr)", "neue (bankverbindung|iban|kontodaten)", "(zoll|versand|liefer)gebuhr"],
+  "zh": ["礼品卡|充值卡", "比特币|虚拟货币|\\busdt\\b", "(转账|汇款|打款|付款|支付|借).{0,16}(元|钱|\\d{2,}|费)", "安全账户", "(关税|运费|手续费|保证金)"],
+  "ar": ["بطاق(ة|ات) (هدايا|شحن|هدية)", "بيتكوين|عملات رقمية|usdt", "(حول|ارسل|ادفع|ابعث|سلف).{0,40}(المال|مبلغ|فلوس|الفلوس|دينار|ريال|درهم|دولار|رسوم|\\d{2,})", "حوالة|تحويل بنكي", "رسوم (التوصيل|الجمارك|الشحن)"]
+ },
+ "reward": {
+  "en": ["you (have|'ve|ve)? ?(won|been selected)", "\\b(prize|lottery|inheritance|jackpot)\\b", "claim your", "guaranteed (profit|return|income)", "earn .{0,30}(per|a|every) (day|week)", "work from home"],
+  "fr": ["vous avez (gagne|ete (selectionne|tire))", "heritage|loterie", "(votre|un) (cadeau|remboursement|prix)", "(gain|profit|revenu)s? garanti", "gagne[rz]? .{0,30}par (jour|semaine)"],
+  "es": ["ha(s)? (ganado|sido seleccionad)", "\\bpremio|loteria|herencia", "reclam[ae] (su|tu)", "(ganancia|beneficio|ingreso)s? garantizad", "gan[ae] .{0,30}(al dia|por dia|a la semana)"],
+  "it": ["ha(i)? vinto|sei stat[oa] selezionat", "\\bpremio|lotteria|eredita", "guadagn.{0,30}(garantit|al giorno|a settimana)", "ritira (il tuo|la tua)"],
+  "de": ["sie haben gewonnen|du hast gewonnen|ausgewahlt", "\\bgewinn|lotterie|erbschaft", "garantierte (rendite|gewinn)", "verdien.{0,30}(pro tag|taglich|pro woche)"],
+  "zh": ["(恭喜|您).{0,10}(中奖|获奖|被选中)", "奖金|大奖|遗产", "稳赚|保证(收益|盈利)|高回报", "日(赚|入)|兼职刷单"],
+  "ar": ["(ربحت|فزت|تم اختيارك)", "جائزتك|هديتك|ميراث|يانصيب", "ارباح مضمونة|ربح مضمون", "اربح.{0,30}(يوميا|في اليوم|اسبوعيا)"]
+ },
+ "hush": {
+  "en": ["(don.?t|do not) (tell|call|inform)", "keep (this|it) (secret|confidential|between us)", "(new|different) (phone|number)", "lost my phone|phone (is )?broken", "can.?t talk (right )?now"],
+  "fr": ["(ne|n.) ?(en )?(parle|dis|dites|appelle|informe).{0,20}(pas|personne|rien)", "(reste|entre) (entre )?nous|confidentiel", "nouveau numero", "telephone (est )?(casse|perdu)|perdu mon telephone", "peux pas (parler|appeler)"],
+  "es": ["no (se lo )?(digas|diga|llames|llame|cuentes)", "entre nosotros|confidencial|en secreto", "nuevo numero", "(perdi|se (me )?rompio).{0,20}(movil|telefono|celular)", "no puedo hablar"],
+  "it": ["non (dir|chiamar|parlar|raccontar)", "tra (di )?noi|riservat|segreto", "nuovo numero", "(perso|rotto).{0,20}(telefono|cellulare)|(telefono|cellulare).{0,20}(rotto|perso)", "non posso parlare"],
+  "de": ["(sag|sprich|ruf|erzahl).{0,30}(niemand|nicht)", "unter uns|vertraulich|geheim", "neue (handy)?nummer", "handy.{0,20}(kaputt|verloren)", "kann (gerade )?nicht (sprechen|telefonieren)"],
+  "zh": ["(不要|别).{0,6}(告诉|打电话|声张)", "保密", "(新|换了).{0,4}(号码|手机号|手机)", "手机(坏|丢)", "不方便(说话|接电话|通话)"],
+  "ar": ["(لا|ما) ?(تخبر|تقل|تقول|تتصل|تكلم|تحكي)", "سري|بيننا", "رقمي الجديد|رقم جديد|نومرو جديد", "(ضاع|تكسر|انكسر|تعطل).{0,20}(هاتفي|تليفوني|جوالي)", "لا (استطيع|يمكنني) (الكلام|التحدث|الاتصال)"]
+ }
+}

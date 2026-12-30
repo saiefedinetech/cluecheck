@@ -1,0 +1,209 @@
+// Runs one check: reads the input, calls the right analysis and returns a result with its previews.
+import { levelOf, sha256, sniff, typeClue, extOf, latin1 } from './core/util.js';
+import { analysePdf, findXmp, parseXmp, mixedFonts } from './core/pdf.js';
+import { analyseOffice } from './core/office.js';
+import { analyseImage, correlation } from './core/image.js';
+import { readContainer, analyseVideo } from './core/video.js';
+import { analyseText } from './core/text.js';
+import { analyseIdentity } from './core/identity.js';
+import exifr from '../vendor/exifr.mjs';
+
+export const ACCEPT = {
+  doc: { list: 'PDF, DOCX, XLSX, PPTX', ext: '.pdf,.docx,.xlsx,.pptx,.docm,.xlsm,.pptm', mb: 60, types: ['pdf', 'zip'] },
+  img: { list: 'JPG, PNG, WebP, HEIC, AVIF, TIFF', ext: 'image/*,.heic,.heif,.avif,.tif,.tiff', mb: 40, types: ['jpg', 'png', 'webp', 'heic', 'avif', 'tif'] },
+  vid: { list: 'MP4, MOV, WebM, MKV', ext: 'video/*,.mkv', mb: 2000, types: ['mp4', 'webm'] },
+};
+
+export class Problem extends Error { constructor(code, params) { super(code); this.code = code; this.params = params; } }
+
+const finish = (tool, name, started, clues, facts, extra = {}) => ({
+  id: crypto.randomUUID(), tool, name, when: Date.now(), ms: Math.max(1, Math.round(performance.now() - started)),
+  level: levelOf(clues), clues, facts, ...extra,
+});
+
+export async function runFile(tool, file) {
+  const started = performance.now();
+  const rule = ACCEPT[tool];
+  if (file.size > rule.mb * 1048576) throw new Problem('size', { n: rule.mb });
+  const head = new Uint8Array(await file.slice(0, 2048).arrayBuffer());
+  const type = sniff(head);
+  if (!rule.types.includes(type)) throw new Problem('type', { list: rule.list });
+  // Very large videos are not loaded whole, so their fingerprint is left out.
+  const bytes = tool === 'vid' && file.size > 300e6 ? null : new Uint8Array(await file.arrayBuffer());
+  const common = { type: type === 'zip' ? extOf(file.name).toUpperCase() : type.toUpperCase(), size: file.size };
+  let r;
+  try {
+    if (type === 'pdf') r = await pdf(bytes);
+    else if (type === 'zip') r = await analyseOffice(bytes);
+    else if (tool === 'img') r = await image(file, bytes, type);
+    else r = await video(file);
+  } catch (e) {
+    if (e instanceof Problem) throw e;
+    if (e?.message === 'unsupported') throw new Problem('type', { list: rule.list });
+    console.error(e);
+    throw new Problem('read');
+  }
+  const clues = [...typeClue(file.name, type), ...r.clues];
+  return finish(tool, file.name, started, clues, { ...common, ...r.facts, hash: bytes ? await sha256(bytes) : '' }, { view: r.view });
+}
+
+let pdfjs;
+async function pdf(bytes) {
+  pdfjs ||= await import('../vendor/pdfjs/pdf.min.mjs');
+  const at = (p) => new URL(`../vendor/pdfjs/${p}`, import.meta.url).href;
+  pdfjs.GlobalWorkerOptions.workerSrc = at('pdf.worker.min.mjs');
+  let doc;
+  try {
+    doc = await pdfjs.getDocument({ data: bytes.slice(), isEvalSupported: false, cMapUrl: at('cmaps/'), cMapPacked: true, standardFontDataUrl: at('standard_fonts/'), wasmUrl: at('wasm/') }).promise;
+  } catch (e) {
+    throw new Problem(e?.name === 'PasswordException' ? 'password' : 'read');
+  }
+  const info = (await doc.getMetadata().catch(() => ({}))).info || {};
+  const annotations = [], fontMix = [];
+  let textPages = 0;
+  const last = Math.min(doc.numPages, 40);
+  for (let n = 1; n <= last; n++) {
+    const page = await doc.getPage(n);
+    for (const a of await page.getAnnotations()) annotations.push(a.subtype);
+    const { items } = await page.getTextContent();
+    if (items.some((i) => i.str?.trim())) textPages++;
+    await page.getOperatorList(); // loads the fonts, so their real names are known
+    const name = (id) => { try { const f = page.commonObjs.get(id); return f?.name || f?.loadedName || id; } catch { return id; } };
+    const cells = items.filter((i) => i.str?.trim()).map((i) => ({ str: i.str, font: name(i.fontName), x: i.transform[4], y: i.transform[5], w: i.width, h: i.height || 12 }));
+    fontMix.push(...mixedFonts(cells).map((c) => ({ ...c, text: c.str.trim(), page: n })));
+  }
+  const scripts = await doc.getJSActions().catch(() => null);
+  const files = await doc.getAttachments().catch(() => null);
+  const r = analysePdf(bytes, {
+    info, xmp: parseXmp(findXmp(bytes)), annotations, textPages, pages: doc.numPages, fontMix,
+    hasScript: !!scripts || /\/S\s*\/(JavaScript|Launch)\b/.test(latin1(bytes)),
+    attachments: files ? (files.size ?? Object.keys(files).length) : 0,
+  });
+  const page = await doc.getPage(fontMix[0]?.page || 1);
+  const view = page.getViewport({ scale: 1100 / page.getViewport({ scale: 1 }).width });
+  const canvas = Object.assign(document.createElement('canvas'), { width: view.width, height: view.height });
+  await page.render({ canvas, viewport: view }).promise;
+  const marks = fontMix.filter((f) => f.page === page.pageNumber).map((f) => {
+    const [x1, y1] = view.convertToViewportPoint(f.x, f.y - f.h * 0.25);
+    const [x2, y2] = view.convertToViewportPoint(f.x + f.w, f.y + f.h * 0.95);
+    return { x: Math.min(x1, x2) / view.width, y: Math.min(y1, y2) / view.height, w: Math.abs(x2 - x1) / view.width, h: Math.abs(y2 - y1) / view.height };
+  });
+  const blob = await new Promise((ok) => canvas.toBlob(ok, 'image/webp', 0.9));
+  doc.loadingTask?.destroy?.();
+  return { ...r, view: { kind: 'pdf', page: URL.createObjectURL(blob), marks, versions: r.versions.slice(0, -1).map((end) => URL.createObjectURL(new Blob([bytes.subarray(0, end)], { type: 'application/pdf' }))) } };
+}
+
+const greyOf = (source, w, h) => {
+  const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(source, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data;
+  const out = new Uint8Array(w * h);
+  for (let i = 0; i < out.length; i++) out[i] = (d[i * 4] * 77 + d[i * 4 + 1] * 150 + d[i * 4 + 2] * 29) >> 8;
+  return out;
+};
+
+async function image(file, bytes, type) {
+  const meta = (await exifr.parse(bytes.buffer, { tiff: true, exif: true, gps: true, xmp: true, iptc: true, jfif: false, icc: false, userComment: true, mergeOutput: true }).catch(() => null)) || {};
+  const r = analyseImage(bytes, meta, { type });
+  let picture = null;
+  try { picture = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch { /* the browser cannot show this format */ }
+  if (!picture) return { ...r, view: { kind: 'img', photo: '' } };
+  r.facts.dimensions = `${picture.width} × ${picture.height}`;
+
+  // A preview stored by the camera should show the same scene as the photo itself.
+  const small = await exifr.thumbnail(bytes.buffer).catch(() => null);
+  if (small) {
+    const a = await createImageBitmap(new Blob([small], { type: 'image/jpeg' })).catch(() => null);
+    const b = await createImageBitmap(file, { imageOrientation: 'none' }).catch(() => null);
+    if (a && b && Math.abs(a.width / a.height - b.width / b.height) < 0.03 && correlation(greyOf(a, 32, 32), greyOf(b, 32, 32)) < 0.8) r.clues.push({ id: 'img_thumb', level: 'medium' });
+  }
+
+  const scale = Math.min(1, 1600 / Math.max(picture.width, picture.height));
+  const w = Math.round(picture.width * scale), h = Math.round(picture.height * scale);
+  const copies = await new Promise((ok) => {
+    const worker = new Worker(new URL('./core/copies.worker.js', import.meta.url), { type: 'module' });
+    const end = (v) => { worker.terminate(); ok(v); };
+    worker.onmessage = (e) => end(e.data);
+    worker.onerror = () => end({ skipped: true, areas: [] });
+    const grey = greyOf(picture, w, h);
+    worker.postMessage({ grey, w, h }, [grey.buffer]);
+  });
+  if (copies.areas.length) r.clues.push({ id: 'img_copy', level: 'medium' });
+  return { ...r, view: { kind: 'img', photo: URL.createObjectURL(file), w, h, ela: await compressionMap(picture, w, h), copies: { skipped: copies.skipped, areas: copies.areas.map((a) => ({ x: a.x / w, y: a.y / h, w: a.w / w, h: a.h / h })) } } };
+}
+
+/** Save the picture once more as JPEG and show how much each area changes. */
+async function compressionMap(picture, w, h) {
+  const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, w, h);
+  g.drawImage(picture, 0, 0, w, h);
+  const first = g.getImageData(0, 0, w, h);
+  const again = await createImageBitmap(await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.9)));
+  g.drawImage(again, 0, 0);
+  const second = g.getImageData(0, 0, w, h);
+  const diff = new Uint8ClampedArray(w * h * 3);
+  const bins = new Uint32Array(256);
+  for (let i = 0, k = 0; i < first.data.length; i += 4) for (let j = 0; j < 3; j++) { const v = Math.abs(first.data[i + j] - second.data[i + j]); diff[k++] = v; bins[v]++; }
+  let top = 255, seen = 0;
+  while (top > 4 && (seen += bins[top]) < diff.length * 0.002) top--;
+  for (let i = 0, k = 0; i < second.data.length; i += 4) { for (let j = 0; j < 3; j++) second.data[i + j] = Math.min(255, (diff[k++] * 255) / top); second.data[i + 3] = 255; }
+  g.putImageData(second, 0, 0);
+  return URL.createObjectURL(await new Promise((ok) => c.toBlob(ok, 'image/webp', 0.85)));
+}
+
+async function video(file) {
+  const box = await readContainer(file);
+  const r = analyseVideo(box);
+  const src = URL.createObjectURL(file);
+  const shot = await frames(src).catch(() => null);
+  if (shot) { r.facts.dimensions = `${shot.w} × ${shot.h}`; r.facts.seconds = shot.seconds; } else if (box.seconds) r.facts.seconds = box.seconds;
+  return { ...r, view: { kind: 'vid', src: shot ? src : '', frames: shot?.list || [] } };
+}
+
+function frames(src) {
+  return new Promise((ok, fail) => {
+    const v = Object.assign(document.createElement('video'), { muted: true, preload: 'auto', playsInline: true, src });
+    const stop = setTimeout(() => fail(new Error('slow')), 15000);
+    v.onerror = () => { clearTimeout(stop); fail(new Error('format')); };
+    v.onloadeddata = async () => {
+      const seconds = Number.isFinite(v.duration) ? v.duration : 0;
+      const w = 240, h = Math.round((240 * v.videoHeight) / v.videoWidth) || 135;
+      const list = [];
+      const n = seconds ? 8 : 1;
+      for (let i = 0; i < n; i++) {
+        const at = seconds * ((i + 0.5) / n);
+        if (seconds) { v.currentTime = at; await new Promise((r) => { v.onseeked = r; }); }
+        const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
+        c.getContext('2d').drawImage(v, 0, 0, w, h);
+        list.push({ at, src: c.toDataURL('image/jpeg', 0.8) });
+      }
+      clearTimeout(stop);
+      ok({ w: v.videoWidth, h: v.videoHeight, seconds, list });
+    };
+  });
+}
+
+let sets;
+export async function runText(text) {
+  if (!text.trim()) throw new Problem('text');
+  const started = performance.now();
+  if (!sets) {
+    const [phrases, brands] = await Promise.all(['phrases', 'brands'].map(async (n) => (await fetch(`data/${n}.json`)).json()));
+    sets = { phrases, brands };
+  }
+  const input = text.slice(0, 20000);
+  const r = analyseText(input, sets);
+  const label = input.replace(/\s+/g, ' ').trim();
+  return finish('txt', label.length > 48 ? label.slice(0, 47) + '…' : label, started, r.clues, r.facts, { view: { kind: 'txt', text: input } });
+}
+
+export function runIdentity(form) {
+  const started = performance.now();
+  try {
+    const r = analyseIdentity(form);
+    return finish('id', r.facts.holder || 'IBAN', started, r.clues, r.facts);
+  } catch (e) { throw new Problem(e.message === 'mrz' ? 'mrz' : 'empty'); }
+}
